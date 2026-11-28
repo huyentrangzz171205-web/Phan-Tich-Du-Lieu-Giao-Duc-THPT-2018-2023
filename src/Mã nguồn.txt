@@ -1,0 +1,250 @@
+Cách thức lưu dữ liệu:
+Chuẩn bị thư mục lưu trữ trên HDFS: 
+	Chuẩn bị thư mục lưu trữ: hdfs dfs -mkdir -p  /user/spark/education
+	Đưa file từ máy cục bộ lên HDFS: hdfs dfs -put /mnt/d/bigdata/data/* /user/spark/education
+	Kiểm tra các file đã đưa lên: hdfs dfs -ls /user/spark/education
+	Gộp file: 
+Tạo thư mục mới để chứa file gộp:
+hdfs dfs -mkdir -p /user/spark/education/merged_data
+hdfs dfs -chmod -R 755 /user/spark/education/merged_data
+•	Gộp file:
+hdfs dfs -cat /user/spark/education/student_part* | hdfs dfs -put - /user/spark/education/merged_data/learning_data.csv
+
+	Kiểm tra các file đã gộp:
+	hdfs dfs -ls /user/spark/education/merged_data
+	Đếm số dòng để xác nhận
+hdfs dfs -cat/user/spark/education/merged_data/learning_data.csv | wc -l
+
+
+
+
+
+
+
+
+
+Bước 1 : Đọc file csv từ HDFS
+ val rawDF = spark.read .option("header", "true") .option("inferSchema", "true") .csv("hdfs:///user/spark/education/merged_data/learning_data.csv")
+
+
+Bước 2: Tạo bảng tạm (temporary view)
+rawDF.createOrReplaceTempView("students")
+
+Bước 3 : Kiểm tra lại biến rawDF
+scala> rawDF.printSchema()
+root
+ |-- Student_ID: string (nullable = true)
+ |-- Year: string (nullable = true)
+ |-- Age: string (nullable = true)
+ |-- Gender: string (nullable = true)
+ |-- Region: string (nullable = true)
+ |-- Economic_Status: string (nullable = true)
+ |-- Parent_Education: string (nullable = true)
+ |-- Math_Score: string (nullable = true)
+ |-- Literature_Score: string (nullable = true)
+ |-- English_Score: string (nullable = true)
+ |-- GPA: string (nullable = true)
+ |-- Performance_Level: string (nullable = true)
+ |-- Absences_With_Leave: string (nullable = true)
+ |-- Absences_Without_Leave: string (nullable = true)
+ |-- Late_Count: string (nullable = true)
+ |-- Discipline_Violation: string (nullable = true)
+ |-- Club: string (nullable = true)
+ |-- Club_Role: string (nullable = true)
+ |-- Club_Achievement: string (nullable = true)
+ |-- Interest_Level: string (nullable = true)
+ |-- Self_Study_Hours: string (nullable = true)
+ |-- Stress_Level: string (nullable = true)
+
+// Lọc các dòng có tiêu đề trùng và ép kiểu cho các cột
+val columnNames = rawDF.columns
+val cleanedDF = rawDF.filter(row => !columnNames.exists(col => row.getAs[String](col) == col))
+
+
+
+// Ép kiểu các cột
+val castedDF = cleanedDF
+  .withColumn("Age", $"Age".cast("int"))
+  .withColumn("Math_Score", $"Math_Score".cast("double"))
+  .withColumn("Literature_Score", $"Literature_Score".cast("double"))
+  .withColumn("English_Score", $"English_Score".cast("double"))
+  .withColumn("GPA", $"GPA".cast("double"))
+  .withColumn("Absences_With_Leave", $"Absences_With_Leave".cast("int"))
+  .withColumn("Absences_Without_Leave", $"Absences_Without_Leave".cast("int"))
+  .withColumn("Late_Count", $"Late_Count".cast("int"))
+  .withColumn("Discipline_Violation", $"Discipline_Violation".cast("int"))
+  .withColumn("Interest_Level", $"Interest_Level".cast("int"))
+  .withColumn("Self_Study_Hours", $"Self_Study_Hours".cast("double"))
+  .withColumn("Stress_Level", $"Stress_Level".cast("double"))
+// Tạo view SQL để sử dụng trong các truy vấn SQL
+castedDF.createOrReplaceTempView("students")
+
+
+Câu 1 Trung bình điểm GPA của học sinh nam và nữ khác nhau như thế nào?
+val df1 = spark.sql("""
+   SELECT Gender, ROUND(AVG(GPA), 2) AS Avg_GPA, COUNT(*) AS Student_Count From students GROUP BY Gender ORDER BY Gender 
+""")
+
+df1.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query1_result")
+
+
+
+Câu 2 Có bao nhiêu học sinh thuộc từng mức học lực (Yếu, Trung bình, Khá, Giỏi)?	
+val df2 = spark.sql("""
+  SELECT Performance_Level, COUNT(*) AS count
+  FROM students
+  GROUP BY Performance_Level
+  ORDER BY Performance_Level
+""")
+
+df2.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query2_result")
+  
+  
+  
+Câu 3 Học sinh ở thành thị và nông thôn có điểm trung bình môn Toán, Văn, Anh khác nhau ra sao?
+  val df3 = spark.sql("""
+   SELECT Region, 
+         ROUND(AVG(Math_Score), 2) AS Avg_Math_Score, 
+         ROUND(AVG(Literature_Score), 2) AS Avg_Literature_Score, 
+         ROUND(AVG(English_Score), 2) AS Avg_English_Score
+  FROM students
+  GROUP BY Region
+  ORDER BY Region
+""")
+
+df3.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query3_result")
+  
+  
+Câu 4 Học sinh ở thành thị và nông thôn có điểm trung bình môn Toán, Văn, Anh khác nhau ra sao?
+  val df4 = spark.sql("""
+   SELECT Year, COUNT(*) AS Violation_Count
+  FROM students
+  WHERE Discipline_Violation > 0
+  GROUP BY Year
+  ORDER BY Year
+""")
+
+df4.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query4_result")
+  
+  
+Câu 5 Trình độ học vấn của cha mẹ ảnh hưởng như thế nào đến điểm GPA của học sinh trong từng nhóm kinh tế?
+  val df5 = spark.sql("""
+  SELECT  Parent_Education,
+    Economic_Status,
+    ROUND(AVG(GPA), 2) AS Avg_GPA
+  FROM students
+  GROUP BY Parent_Education, Economic_Status
+  ORDER BY Economic_Status, Parent_Education
+""")
+
+df5.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query5_result")
+  
+  
+  
+Câu6 
+Vai trò trong câu lạc bộ (thành viên, ban chủ nhiệm…) có ảnh hưởng thế nào đến kết quả GPA
+
+  val df6 = spark.sql("""
+  SELECT Club_Role, ROUND(AVG(GPA), 2) AS Avg_GPA, COUNT(*) AS Student_Count
+  FROM students
+  GROUP BY Club_Role
+  ORDER BY Avg_GPA DESC
+""")
+
+df6.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query6_result")
+  
+  
+
+Câu 7 Tỷ lệ học sinh đạt thành tích trong CLB theo từng năm là bao nhiêu?
+
+  val df7 = spark.sql("""
+ SELECT Year,
+         COUNT(*) AS Total_Students,
+         SUM(CASE WHEN Club_Achievement = 'Có' THEN 1 ELSE 0 END) AS Achieved_Count,
+         ROUND(SUM(CASE WHEN Club_Achievement = 'Có' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS Achievement_Rate
+  FROM students
+  GROUP BY Year
+  ORDER BY Year
+""")
+
+df7.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query7_result")
+  
+  
+  
+Câu 8 Mức độ tự học và căng thẳng có sự khác biệt như thế nào giữa các mức học lực khác nhau?
+  
+  val df8 = spark.sql("""
+    SELECT Performance_Level,
+         ROUND(AVG(Self_Study_Hours), 2) AS Avg_Self_Study_Hours,
+         ROUND(AVG(Stress_Level), 2) AS Avg_Stress_Level
+  FROM students
+  GROUP BY Performance_Level
+  ORDER BY Performance_Level
+""")
+
+df8.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query8_result")
+  
+  
+  
+Câu 9 Ai là 5 học sinh có điểm GPA cao nhất toàn bộ dữ liệu?
+  
+  val df9 = spark.sql("""
+  SELECT Student_ID, GPA, Performance_Level
+  FROM students
+  ORDER BY GPA DESC
+  LIMIT 5
+""")
+
+df9.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query_result")
+  
+  
+  
+
+Câu 10: Học sinh đi muộn có ảnh hưởng đến GPA không?
+
+  
+  val df10 = spark.sql("""
+ SELECT
+    CASE WHEN Late_Count >= 10 THEN 'Trễ nhiều' ELSE 'Trễ ít' END AS Late_Group,
+    ROUND(AVG(GPA), 2) AS Avg_GPA
+  FROM students
+  GROUP BY CASE WHEN Late_Count >= 10 THEN 'Trễ nhiều' ELSE 'Trễ ít' END
+  ORDER BY Late_Group
+""")
+
+df10.write
+  .option("header", "true")
+  .csv("/user/vuxbaro/data/query10_result")
+  
+  
+  
+# Lưu file về local 
+  
+  hdfs dfs -get /user/vuxbaro/data/query1_result /mnt/d/Bigdata/csvfinal/
+hdfs dfs -get /user/vuxbaro/data/query2_result /mnt/d/Bigdata/csvfinal/
+hdfs dfs -get /user/vuxbaro/data/query3_result /mnt/d/Bigdata/csvfinal/
+hdfs dfs -get /user/vuxbaro/data/query4_result /mnt/d/Bigdata/csvfinal/
+hdfs dfs -get /user/vuxbaro/data/query5_result /mnt/d/Bigdata/csvfinal/
+hdfs dfs -get /user/vuxbaro/data/query6_result /mnt/d/Bigdata/csvfinal/
+hdfs dfs -get /user/vuxbaro/data/query7_result /mnt/d/Bigdata/csvfinal/
+hdfs dfs -get /user/vuxbaro/data/query8_result /mnt/d/Bigdata/csvfinal/
+hdfs dfs -get /user/vuxbaro/data/query_result /mnt/d/Bigdata/csvfinal/  # df9
+hdfs dfs -get /user/vuxbaro/data/query10_result /mnt/d/Bigdata/csvfinal/
