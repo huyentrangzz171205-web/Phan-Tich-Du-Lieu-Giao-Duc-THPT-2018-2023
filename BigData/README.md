@@ -51,33 +51,33 @@ Một số nội dung phân tích chính:
 
 ### HDFS – Lưu trữ dữ liệu
 
-![HDFS Upload](images/hdfs/hdfs_upload.png)
+![HDFS Upload](Images/HDFS/hdfs_upload.png)
 
-![HDFS Data Check](images/hdfs/hdfs_data_check.png)
+![HDFS Data Check](Images/HDFS/hdfs_data_check.png)
 
 ### Spark – Xử lý dữ liệu
 
-![Spark Read HDFS](images/spark/spark_read_hdfs.png)
+![Spark Read HDFS](Images/SPARK/spark_read_hdfs.png)
 
-![Spark Check Data](images/spark/spark_check_data.png)
+![Spark Check Data](Images/SPARK/spark_check_data.png)
 
-![Spark Clean Header](images/spark/spark_clean_header.png)
+![Spark Clean Header](Images/SPARK/spark_clean_header.png)
 
-![Spark Cast Data](images/spark/spark_cast_data.png)
+![Spark Cast Data](Images/SPARK/spark_cast_data.png)
 
 ### Data Analysis – Kết quả phân tích
 
-![GPA by Gender](images/analysis/analysis_gpa_by_gender.png)
+![GPA by Gender](Images/Analyst/analysis_gpa_by_gender.png)
 
-![Performance Level](images/analysis/analysis_performance_level.png)
+![Performance Level](Images/Analyst/analysis_performance_level.png)
 
-![GPA by Region](images/analysis/analysis_gpa_by_region.png)
+![GPA by Region](Images/Analyst/analysis_gpa_by_region.png)
 
-![Club Achievement](images/analysis/analysis_club_achievement.png)
+![Club Achievement](Images/Analyst/analysis_club_achievement.png)
 
-![Study and Stress](images/analysis/analysis_study_stress.png)
+![Study and Stress](Images/Analyst/analysis_study_stress.png)
 
-![Top 5 Students](images/analysis/analysis_top5_students.png)
+![Top 5 Students](Images/Analyst/analysis_top5_students.png)
 
 ## 7. Kết quả đạt được
 
